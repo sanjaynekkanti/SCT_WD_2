@@ -1,0 +1,254 @@
+
+<style>
+  h2.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);border:0}
+  *{box-sizing:border-box;margin:0;padding:0}
+  .sw-wrap{padding:1.5rem 0 2rem;font-family:var(--font-sans)}
+  .sw-display{text-align:center;padding:2rem 1rem 1.5rem}
+  .sw-time{font-size:72px;font-weight:500;letter-spacing:-0.03em;color:var(--color-text-primary);font-variant-numeric:tabular-nums;line-height:1}
+  .sw-time .ms{font-size:42px;color:var(--color-text-secondary);font-weight:400}
+  .sw-status{font-size:13px;color:var(--color-text-tertiary);margin-top:10px;letter-spacing:0.06em;text-transform:uppercase;height:18px}
+  .sw-ring{width:220px;height:220px;border-radius:50%;border:0.5px solid var(--color-border-tertiary);margin:0 auto 1.5rem;display:flex;align-items:center;justify-content:center;position:relative}
+  .sw-ring svg{position:absolute;top:0;left:0;width:100%;height:100%;transform:rotate(-90deg)}
+  .sw-ring circle.track{fill:none;stroke:var(--color-border-tertiary);stroke-width:3}
+  .sw-ring circle.prog{fill:none;stroke-width:3;stroke-linecap:round;stroke-dasharray:628;stroke-dashoffset:628;transition:stroke 0.3s}
+  .sw-inner{z-index:1;text-align:center}
+  .sw-lap-badge{font-size:12px;color:var(--color-text-tertiary);background:var(--color-background-secondary);border-radius:var(--border-radius-md);padding:3px 10px;margin-top:6px;display:inline-block}
+
+  .sw-controls{display:flex;justify-content:center;gap:12px;margin:0 1rem 1.5rem}
+  .btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;font-size:14px;font-weight:500;padding:0 1.25rem;height:40px;border-radius:var(--border-radius-md);border:0.5px solid var(--color-border-secondary);background:transparent;color:var(--color-text-primary);cursor:pointer;transition:background 0.15s,transform 0.1s,opacity 0.15s;user-select:none}
+  .btn:hover{background:var(--color-background-secondary)}
+  .btn:active{transform:scale(0.97)}
+  .btn i{font-size:16px}
+  .btn.primary{background:var(--color-text-primary);color:var(--color-background-primary);border-color:var(--color-text-primary)}
+  .btn.primary:hover{opacity:0.85}
+  .btn.danger{border-color:var(--color-border-danger);color:var(--color-text-danger)}
+  .btn.danger:hover{background:var(--color-background-danger)}
+  .btn:disabled{opacity:0.35;cursor:not-allowed;pointer-events:none}
+
+  .sw-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:0 1rem 1.5rem}
+  .stat{background:var(--color-background-secondary);border-radius:var(--border-radius-md);padding:0.75rem 1rem;text-align:center}
+  .stat-label{font-size:11px;color:var(--color-text-tertiary);text-transform:uppercase;letter-spacing:0.07em;margin-bottom:5px}
+  .stat-val{font-size:16px;font-weight:500;color:var(--color-text-primary);font-variant-numeric:tabular-nums}
+  .stat-val.green{color:var(--color-text-success)}
+  .stat-val.red{color:var(--color-text-danger)}
+
+  .sw-laps-header{display:flex;align-items:center;justify-content:space-between;padding:0 1rem;margin-bottom:8px}
+  .sw-laps-title{font-size:13px;font-weight:500;color:var(--color-text-secondary)}
+  .clear-btn{font-size:12px;color:var(--color-text-tertiary);background:none;border:none;cursor:pointer;padding:0}
+  .clear-btn:hover{color:var(--color-text-danger)}
+  .sw-laps{border:0.5px solid var(--color-border-tertiary);border-radius:var(--border-radius-lg);margin:0 1rem;overflow:hidden;max-height:240px;overflow-y:auto}
+  .lap-row{display:grid;grid-template-columns:40px 1fr 1fr 1fr;align-items:center;padding:10px 14px;border-bottom:0.5px solid var(--color-border-tertiary);font-size:13px;font-variant-numeric:tabular-nums;transition:background 0.15s}
+  .lap-row:last-child{border-bottom:none}
+  .lap-row:hover{background:var(--color-background-secondary)}
+  .lap-num{font-weight:500;color:var(--color-text-secondary)}
+  .lap-time{color:var(--color-text-primary)}
+  .lap-split{color:var(--color-text-secondary)}
+  .lap-diff{text-align:right}
+  .lap-diff.best{color:var(--color-text-success)}
+  .lap-diff.worst{color:var(--color-text-danger)}
+  .lap-diff.neutral{color:var(--color-text-tertiary)}
+  .laps-empty{padding:2rem;text-align:center;color:var(--color-text-tertiary);font-size:13px}
+  .laps-col-header{display:grid;grid-template-columns:40px 1fr 1fr 1fr;padding:6px 14px;font-size:11px;text-transform:uppercase;letter-spacing:0.06em;color:var(--color-text-tertiary);border-bottom:0.5px solid var(--color-border-tertiary)}
+  .laps-col-header span:last-child{text-align:right}
+</style>
+
+<h2 class="sr-only">Interactive stopwatch with lap tracking, showing elapsed time and per-lap statistics.</h2>
+
+<div class="sw-wrap">
+  <div class="sw-display">
+    <div class="sw-ring">
+      <svg viewBox="0 0 220 220" aria-hidden="true">
+        <circle class="track" cx="110" cy="110" r="100"/>
+        <circle class="prog" id="ringProg" cx="110" cy="110" r="100"/>
+      </svg>
+      <div class="sw-inner">
+        <div class="sw-time" id="display">00<span style="color:var(--color-text-tertiary)">:</span>00<span class="ms">.<span id="msDisp">00</span></span></div>
+        <div id="lapBadge" class="sw-lap-badge" style="opacity:0">Lap 1</div>
+      </div>
+    </div>
+    <div class="sw-status" id="status">ready</div>
+  </div>
+
+  <div class="sw-controls">
+    <button class="btn danger" id="btnReset" disabled aria-label="Reset"><i class="ti ti-refresh" aria-hidden="true"></i> Reset</button>
+    <button class="btn primary" id="btnStart" aria-label="Start"><i class="ti ti-player-play" id="startIcon" aria-hidden="true"></i> <span id="startLabel">Start</span></button>
+    <button class="btn" id="btnLap" disabled aria-label="Lap"><i class="ti ti-flag" aria-hidden="true"></i> Lap</button>
+  </div>
+
+  <div class="sw-stats">
+    <div class="stat"><div class="stat-label">Laps</div><div class="stat-val" id="statLaps">—</div></div>
+    <div class="stat"><div class="stat-label">Best lap</div><div class="stat-val green" id="statBest">—</div></div>
+    <div class="stat"><div class="stat-label">Worst lap</div><div class="stat-val red" id="statWorst">—</div></div>
+  </div>
+
+  <div class="sw-laps-header">
+    <span class="sw-laps-title">Lap times</span>
+    <button class="clear-btn" id="btnClear" style="display:none">Clear all</button>
+  </div>
+  <div class="sw-laps">
+    <div class="laps-col-header" id="lapsHeader" style="display:none">
+      <span>#</span><span>Lap time</span><span>Total</span><span style="text-align:right">vs avg</span>
+    </div>
+    <div id="lapsBody"><div class="laps-empty">No laps recorded yet</div></div>
+  </div>
+</div>
+
+<script>
+let running=false, startTime=0, elapsed=0, lapStart=0, laps=[], rafId=null;
+
+const display=document.getElementById('display');
+const msDisp=document.getElementById('msDisp');
+const status=document.getElementById('status');
+const btnStart=document.getElementById('btnStart');
+const btnReset=document.getElementById('btnReset');
+const btnLap=document.getElementById('btnLap');
+const btnClear=document.getElementById('btnClear');
+const startIcon=document.getElementById('startIcon');
+const startLabel=document.getElementById('startLabel');
+const ringProg=document.getElementById('ringProg');
+const lapBadge=document.getElementById('lapBadge');
+const lapsBody=document.getElementById('lapsBody');
+const lapsHeader=document.getElementById('lapsHeader');
+const statLaps=document.getElementById('statLaps');
+const statBest=document.getElementById('statBest');
+const statWorst=document.getElementById('statWorst');
+
+const CIRCUMF=628.3;
+
+function fmt(ms,short){
+  const s=Math.floor(ms/1000);
+  const m=Math.floor(s/60);
+  const sec=s%60;
+  const cs=Math.floor((ms%1000)/10);
+  if(short) return `${String(m).padStart(2,'0')}:${String(sec).padStart(2,'0')}.${String(cs).padStart(2,'0')}`;
+  return {m:String(m).padStart(2,'0'),s:String(sec).padStart(2,'0'),cs:String(cs).padStart(2,'0')};
+}
+
+function updateDisplay(ms){
+  const {m,s,cs}=fmt(ms);
+  display.childNodes[0].nodeValue=m;
+  display.childNodes[2].nodeValue=s;
+  msDisp.textContent=cs;
+  const prog=Math.min((ms%60000)/60000,1);
+  ringProg.style.strokeDashoffset=CIRCUMF-(CIRCUMF*prog);
+}
+
+function tick(){
+  const now=performance.now();
+  const total=elapsed+(now-startTime);
+  const lapMs=total-(laps.reduce((a,l)=>a+l.ms,0));
+  updateDisplay(total);
+  lapBadge.textContent=`Lap ${laps.length+1}  ${fmt(lapMs,true)}`;
+  rafId=requestAnimationFrame(tick);
+}
+
+function setRingColor(state){
+  const colors={running:'#1D9E75',paused:'#BA7517',idle:'var(--color-border-secondary)'};
+  ringProg.style.stroke=colors[state]||colors.idle;
+}
+
+btnStart.onclick=()=>{
+  if(!running){
+    running=true;
+    startTime=performance.now();
+    lapBadge.style.opacity='1';
+    btnStart.className='btn danger';
+    startIcon.className='ti ti-player-pause';
+    startLabel.textContent='Pause';
+    btnLap.disabled=false;
+    btnReset.disabled=false;
+    status.textContent='running';
+    setRingColor('running');
+    rafId=requestAnimationFrame(tick);
+  } else {
+    running=false;
+    elapsed+=performance.now()-startTime;
+    cancelAnimationFrame(rafId);
+    btnStart.className='btn primary';
+    startIcon.className='ti ti-player-play';
+    startLabel.textContent='Resume';
+    btnLap.disabled=false;
+    status.textContent='paused';
+    setRingColor('paused');
+  }
+};
+
+btnLap.onclick=()=>{
+  const now=performance.now();
+  const total=running ? elapsed+(now-startTime) : elapsed;
+  const prevTotal=laps.reduce((a,l)=>a+l.ms,0);
+  const lapMs=total-prevTotal;
+  laps.push({ms:lapMs,total});
+  renderLaps();
+  updateStats();
+};
+
+btnReset.onclick=()=>{
+  running=false;
+  cancelAnimationFrame(rafId);
+  elapsed=0; laps=[];
+  updateDisplay(0);
+  lapBadge.style.opacity='0';
+  btnStart.className='btn primary';
+  startIcon.className='ti ti-player-play';
+  startLabel.textContent='Start';
+  btnLap.disabled=true;
+  btnReset.disabled=true;
+  status.textContent='ready';
+  setRingColor('idle');
+  ringProg.style.strokeDashoffset=CIRCUMF;
+  renderLaps();
+  updateStats();
+};
+
+btnClear.onclick=()=>{
+  laps=[];
+  renderLaps();
+  updateStats();
+};
+
+function updateStats(){
+  if(!laps.length){
+    statLaps.textContent='—';statBest.textContent='—';statWorst.textContent='—';
+    return;
+  }
+  const times=laps.map(l=>l.ms);
+  statLaps.textContent=laps.length;
+  statBest.textContent=fmt(Math.min(...times),true);
+  statWorst.textContent=fmt(Math.max(...times),true);
+}
+
+function renderLaps(){
+  if(!laps.length){
+    lapsBody.innerHTML='<div class="laps-empty">No laps recorded yet</div>';
+    lapsHeader.style.display='none';
+    btnClear.style.display='none';
+    return;
+  }
+  lapsHeader.style.display='grid';
+  btnClear.style.display='';
+  const times=laps.map(l=>l.ms);
+  const avg=times.reduce((a,b)=>a+b,0)/times.length;
+  const best=Math.min(...times), worst=Math.max(...times);
+  let html='';
+  for(let i=laps.length-1;i>=0;i--){
+    const l=laps[i];
+    const diff=l.ms-avg;
+    const pct=Math.abs(Math.round((diff/avg)*100));
+    let cls='neutral',diffStr='avg';
+    if(l.ms===best&&laps.length>1){cls='best';diffStr=`-${pct}%`;}
+    else if(l.ms===worst&&laps.length>1){cls='worst';diffStr=`+${pct}%`;}
+    else if(diff<0){cls='best';diffStr=`-${pct}%`;}
+    else if(diff>0){cls='worst';diffStr=`+${pct}%`;}
+    html+=`<div class="lap-row">
+      <span class="lap-num">${i+1}</span>
+      <span class="lap-time">${fmt(l.ms,true)}</span>
+      <span class="lap-split">${fmt(l.total,true)}</span>
+      <span class="lap-diff ${cls}">${diffStr}</span>
+    </div>`;
+  }
+  lapsBody.innerHTML=html;
+}
+
+setRingColor('idle');
+</script>
